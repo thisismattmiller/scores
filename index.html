@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1930 Public Domain Score Collection — 11,157 Synthesized Works</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=5" />
+  <script src="config.js?v=7"></script>
+  <script src="vendor/sql-wasm.js"></script>
+  <script src="vendor/opensheetmusicdisplay.min.js" defer></script>
+</head>
+<body>
+  <!-- Loading overlay while SQLite DB streams & decompresses -->
+  <div id="boot-overlay" class="boot-overlay">
+    <div class="boot-card">
+      <div class="boot-clef" aria-hidden="true">&#119070;</div>
+      <h1>1930 Public Domain Score Collection</h1>
+      <p id="boot-status">Loading client-side SQLite catalog (4.5 MB)…</p>
+      <div class="boot-bar"><div id="boot-bar-fill" class="boot-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- Top Masthead -->
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">&#119070;</span>
+        <div>
+          <h1 class="brand-title">1930 Public Domain Score Collection</h1>
+          <p class="brand-sub" id="hero-stats">Loading collection statistics…</p>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <label for="search-input" class="sr-only">Search collection</label>
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Search titles, composers, lyrics, instruments, hymn tunes, keys…"
+          autocomplete="off"
+        />
+        <button id="search-clear" class="icon-btn" title="Clear search" hidden>&times;</button>
+      </div>
+
+      <div class="masthead-actions">
+        <button id="btn-about" class="btn btn-outline" title="About this collection">
+          About
+        </button>
+        <button id="btn-random" class="btn btn-accent" title="Play a random piece from current results">
+          &#9835; Surprise Me
+        </button>
+        <button id="btn-mobile-filters" class="btn btn-outline mobile-only">
+          Filters
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Featured Composers Ribbon (Wikidata portraits) -->
+  <section class="composers-ribbon" aria-label="Featured composers">
+    <div class="ribbon-inner">
+      <div class="ribbon-header">
+        <span class="ribbon-label">Notable Contributors</span>
+        <span class="ribbon-hint">Click any portrait to filter their works</span>
+      </div>
+      <div id="composer-strip" class="composer-strip"></div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <div class="layout">
+    <!-- Left Facet Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Filters and facets">
+      <div class="sidebar-top">
+        <h2>Filter Collection</h2>
+        <button id="btn-reset-all" class="link-btn" hidden>Reset all</button>
+      </div>
+
+      <!-- Quick toggles -->
+      <div class="facet-group">
+        <label class="toggle-row">
+          <input type="checkbox" id="filter-lrc" />
+          <span>Synced Karaoke Lyrics Only</span>
+          <span class="facet-count" id="count-lrc">—</span>
+        </label>
+      </div>
+
+      <!-- Kind -->
+      <details class="facet-group" open>
+        <summary>Work Kind</summary>
+        <div id="facet-kind" class="facet-list"></div>
+      </details>
+
+      <!-- Ensemble Mode -->
+      <details class="facet-group" open>
+        <summary>Score Layout</summary>
+        <div id="facet-mode" class="facet-list"></div>
+      </details>
+
+      <!-- Contributors (with Wikidata portraits) -->
+      <details class="facet-group" open>
+        <summary>Composers &amp; Contributors</summary>
+        <input id="people-filter-input" class="facet-search" type="search" placeholder="Filter people…" />
+        <div id="facet-people" class="facet-list"></div>
+      </details>
+
+      <!-- Genres -->
+      <details class="facet-group" open>
+        <summary>Genre</summary>
+        <div id="facet-genre" class="facet-list"></div>
+      </details>
+
+      <!-- Instruments -->
+      <details class="facet-group">
+        <summary>Instrumentation</summary>
+        <input id="inst-filter-input" class="facet-search" type="search" placeholder="Filter instruments…" />
+        <div id="facet-instrument" class="facet-list"></div>
+      </details>
+
+      <!-- Language -->
+      <details class="facet-group">
+        <summary>Language</summary>
+        <div id="facet-language" class="facet-list"></div>
+      </details>
+
+      <!-- Musical Key -->
+      <details class="facet-group">
+        <summary>Musical Key</summary>
+        <div id="facet-key" class="facet-list"></div>
+      </details>
+
+      <!-- Volumes / Books -->
+      <details class="facet-group">
+        <summary>Source Volume (HathiTrust)</summary>
+        <input id="book-filter-input" class="facet-search" type="search" placeholder="Filter volumes…" />
+        <div id="facet-book" class="facet-list"></div>
+      </details>
+    </aside>
+
+    <!-- Main Results Column -->
+    <main class="main-col">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <span id="result-count" class="result-count">—</span>
+          <div id="active-chips" class="active-chips"></div>
+        </div>
+        <div class="toolbar-right">
+          <label class="sort-wrap">
+            <span>Sort</span>
+            <select id="sort-select">
+              <option value="default">Featured &amp; Title</option>
+              <option value="title_asc">Title (A → Z)</option>
+              <option value="title_desc">Title (Z → A)</option>
+              <option value="composer_asc">Composer (A → Z)</option>
+              <option value="dur_desc">Duration (Longest)</option>
+              <option value="dur_asc">Duration (Shortest)</option>
+              <option value="bpm_desc">Tempo (Fastest)</option>
+              <option value="bpm_asc">Tempo (Slowest)</option>
+              <option value="book_order">Volume Order</option>
+            </select>
+          </label>
+          <div class="view-toggle" role="group" aria-label="View style">
+            <button id="view-grid" class="view-btn active" title="Card grid">&#9638;</button>
+            <button id="view-list" class="view-btn" title="Compact list">&#9776;</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="results-container" class="results-grid"></div>
+
+      <nav id="pagination" class="pagination" aria-label="Pagination"></nav>
+    </main>
+  </div>
+
+  <!-- Song Detail & HathiTrust Embed Modal -->
+  <div id="detail-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-dialog">
+      <header class="modal-header">
+        <div class="modal-header-top">
+          <div class="modal-header-text">
+            <div class="modal-badges" id="detail-badges"></div>
+            <h2 id="detail-title"></h2>
+            <p id="detail-subtitle" class="modal-subtitle"></p>
+          </div>
+          <div class="modal-header-actions">
+            <button id="modal-close" class="icon-btn modal-close-btn" title="Close (Esc)">&times;</button>
+          </div>
+        </div>
+        <!-- Pinned inline audio player strip inside the modal -->
+        <div class="modal-player">
+          <button id="detail-play-btn" class="ctrl-btn ctrl-play" title="Play / Pause">&#9654;</button>
+          <span id="detail-time-cur" class="time-num">0:00</span>
+          <input id="detail-seek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Seek piece audio" />
+          <span id="detail-time-dur" class="time-num">0:00</span>
+          <span id="detail-live-lyric" class="live-lyric-ticker"></span>
+        </div>
+      </header>
+
+      <div class="modal-body">
+        <!-- Left Panel: Metadata, Contributors, Karaoke Lyrics, Downloads -->
+        <div class="detail-info">
+          <p id="detail-first-line" class="first-line-quote" hidden></p>
+
+          <!-- Sibling Instrumental / Vocal Parts Switcher -->
+          <section id="detail-parts-section" class="detail-section" hidden>
+            <div class="section-head">
+              <h3 id="detail-parts-heading">Parts in This Edition</h3>
+              <span class="section-hint">Switch part</span>
+            </div>
+            <div id="detail-parts" class="parts-switcher"></div>
+          </section>
+
+          <!-- Inline Synced Karaoke Lyrics -->
+          <section id="detail-lyrics-section" class="detail-section karaoke-section" hidden>
+            <div class="section-head">
+              <h3>&#9834; Synced Lyrics (Karaoke)</h3>
+              <span class="section-hint">Click any line to seek audio</span>
+            </div>
+            <div id="detail-lyrics-box" class="karaoke-box"></div>
+          </section>
+
+          <!-- Contributors with Wikidata portraits -->
+          <section id="detail-people-section" class="detail-section" hidden>
+            <h3>Contributors &amp; Wikidata</h3>
+            <div id="detail-people" class="people-cards"></div>
+          </section>
+
+          <!-- Parent Work -->
+          <section id="detail-parent-section" class="detail-section" hidden>
+            <h3>Parent Work</h3>
+            <div id="detail-parent" class="parent-work-card"></div>
+          </section>
+
+          <!-- Musical & Recording Metadata -->
+          <section class="detail-section">
+            <h3>Score &amp; Synthesis Details</h3>
+            <dl id="detail-meta-grid" class="meta-grid"></dl>
+          </section>
+
+          <!-- Tags: Genres, Instruments, Subjects -->
+          <section id="detail-tags-section" class="detail-section">
+            <h3>Genres, Instruments &amp; Subjects</h3>
+            <div id="detail-tags" class="tag-cloud"></div>
+          </section>
+
+          <!-- Source Volume -->
+          <section class="detail-section">
+            <h3>Source Volume</h3>
+            <div id="detail-book" class="book-card"></div>
+          </section>
+
+          <!-- Public Domain Asset Downloads -->
+          <section class="detail-section">
+            <h3>Public Domain Assets</h3>
+            <div id="detail-downloads" class="download-row"></div>
+          </section>
+        </div>
+
+        <!-- Right Panel: Rendered MusicXML Sheet Music + HathiTrust Viewer -->
+        <div class="detail-viewer">
+          <div class="viewer-toolbar">
+            <div class="viewer-tabs" role="tablist">
+              <button id="tab-score" class="btn btn-sm btn-outline active" role="tab" aria-selected="true">
+                Rendered Score
+              </button>
+              <button id="tab-hathi" class="btn btn-sm btn-outline" role="tab" aria-selected="false">
+                HathiTrust Embed
+              </button>
+              <span id="viewer-page-label" class="viewer-page-label"></span>
+            </div>
+            <div class="viewer-controls">
+              <span id="osmd-controls" class="viewer-ctrl-group">
+                <button id="osmd-zoom-out" class="btn btn-sm btn-outline" title="Zoom out score">&minus;</button>
+                <span id="osmd-zoom-label" class="viewer-page-label">78%</span>
+                <button id="osmd-zoom-in" class="btn btn-sm btn-outline" title="Zoom in score">+</button>
+              </span>
+              <span id="hathi-controls" class="viewer-ctrl-group" hidden>
+                <button id="viewer-prev-page" class="btn btn-sm btn-outline" title="Previous page in viewer">&#8592; Page</button>
+                <button id="viewer-next-page" class="btn btn-sm btn-outline" title="Next page in viewer">Page &#8594;</button>
+                <button id="viewer-1up" class="btn btn-sm btn-outline active" title="Scroll 1-up view">1-up</button>
+                <button id="viewer-2up" class="btn btn-sm btn-outline" title="Flip 2-up view">2-up</button>
+              </span>
+              <a id="viewer-ext-link" class="btn btn-sm btn-accent" target="_blank" rel="noopener">HathiTrust &#8599;</a>
+            </div>
+          </div>
+
+          <!-- Tab 1: Client-side OpenSheetMusicDisplay MusicXML Viewer -->
+          <div id="osmd-pane" class="osmd-pane">
+            <div id="osmd-status" class="osmd-status" hidden></div>
+            <div id="osmd-container" class="osmd-container"></div>
+          </div>
+
+          <!-- Tab 2: Official HathiTrust Iframe Embed -->
+          <div id="hathi-pane" class="viewer-frame-wrap" hidden>
+            <iframe
+              id="hathi-iframe"
+              title="Embedded HathiTrust score viewer"
+              loading="lazy"
+              allowfullscreen
+            ></iframe>
+          </div>
+
+          <p class="viewer-footnote" id="viewer-footnote">
+            Generated from the public-domain OMR MusicXML file. Click <strong>HathiTrust &#8599;</strong> above to inspect the original scanned pages directly on HathiTrust.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- About / Welcome Modal (opens on page load) -->
+  <div id="about-modal" class="modal about-modal" hidden role="dialog" aria-modal="true" aria-labelledby="about-title">
+    <div class="modal-backdrop" id="about-backdrop"></div>
+    <div class="about-dialog">
+      <header class="modal-header">
+        <div class="modal-header-top">
+          <div class="modal-header-text">
+            <div class="modal-badges">
+              <span class="badge">Public Domain · 1930</span>
+              <span class="badge badge-part">11,157 Works</span>
+            </div>
+            <h2 id="about-title">1930 Public Domain Score Collection</h2>
+          </div>
+          <div class="modal-header-actions">
+            <button id="about-close" class="icon-btn modal-close-btn" title="Close (Esc)">&times;</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="about-body">
+        <p class="about-lead">
+          Every work published in <strong>1930</strong> is now in the U.S. public domain. This interactive collection brings together
+          <strong>11,157 pieces</strong> across <strong>628 volumes</strong> digitized by
+          <a href="https://www.hathitrust.org/" target="_blank" rel="noopener">HathiTrust</a> partner libraries — spanning fox-trots,
+          jazz, ragtime, folk songbooks, operettas, hymns, brass bands, string quartets, and orchestral scores.
+        </p>
+
+        <div class="about-grid">
+          <div class="about-box">
+            <h3>Sheet Music Recognition</h3>
+            <p>
+              Each scanned score was read via optical music recognition
+              (<a href="https://github.com/liebharc/homr" target="_blank" rel="noopener"><code>homr</code></a>)
+              into structured
+              <a href="https://www.w3.org/2021/06/musicxml40/" target="_blank" rel="noopener">MusicXML</a>,
+              rendered live in your browser with
+              <a href="https://opensheetmusicdisplay.org/" target="_blank" rel="noopener">OpenSheetMusicDisplay</a>
+              alongside direct links to the original HathiTrust pages.
+            </p>
+          </div>
+          <div class="about-box">
+            <h3>Synthesized Audio &amp; Parts</h3>
+            <p>
+              Scores are converted into expressive multi-track MIDI with
+              <a href="https://github.com/cuthbertLab/music21" target="_blank" rel="noopener"><code>music21</code></a>
+              and rendered to MP3 via
+              <a href="https://www.fluidsynth.org/" target="_blank" rel="noopener">FluidSynth</a>
+              using the
+              <a href="https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/" target="_blank" rel="noopener">MuseScore General</a>
+              SoundFont, including 44 automated multi-part ensemble &amp; 4-hand piano combinations.
+            </p>
+          </div>
+          <div class="about-box">
+            <h3>Synced Karaoke Lyrics</h3>
+            <p>
+              Vocal texts are extracted with
+              <a href="https://github.com/RapidAI/RapidOCR" target="_blank" rel="noopener">RapidOCR</a>
+              and aligned measure-by-measure to the synthesized audio as clickable <code>.lrc</code> transcripts so you can follow along or jump straight to any line.
+            </p>
+          </div>
+          <div class="about-box">
+            <h3>Open Downloads &amp; Search</h3>
+            <p>
+              The catalog runs client-side in
+              <a href="https://www.sqlite.org/" target="_blank" rel="noopener">SQLite</a>
+              via <a href="https://sql.js.org/" target="_blank" rel="noopener"><code>sql.js</code></a>
+              with contributor biographies and portraits from
+              <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> &amp;
+              <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a>.
+              Site code is <a href="https://github.com/thisismattmiller/scores" target="_blank" rel="noopener">open source on GitHub</a> (MIT); all generated MP3, MIDI, MusicXML, and LRC files are free to download.
+            </p>
+          </div>
+        </div>
+
+        <div class="about-downloads">
+          <div class="about-downloads-head">Bulk Downloads (All 11,157 Works)</div>
+          <div class="about-downloads-row">
+            <a id="about-dl-midi" class="btn btn-sm btn-outline" href="https://f001.backblazeb2.com/file/1930-pd-scores/_bundles/1930-pd-scores-midi.tar.xz" download>&#8595; All MIDI Files (17.5 MB .tar.xz)</a>
+            <a id="about-dl-xml" class="btn btn-sm btn-outline" href="https://f001.backblazeb2.com/file/1930-pd-scores/_bundles/1930-pd-scores-musicxml.tar.xz" download>&#8595; All MusicXML Files (39.5 MB .tar.xz)</a>
+          </div>
+        </div>
+
+        <p class="about-note">
+          <strong>Note on automated transcription:</strong> Because these performances and lyrics are generated directly from 1930 print scans, you may occasionally hear unusual notes or see OCR quirks. Open any piece and click <strong>HathiTrust &#8599;</strong> to inspect the original scanned pages.
+        </p>
+      </div>
+
+      <footer class="about-footer">
+        <label class="about-dont-show">
+          <input type="checkbox" id="about-dont-show" />
+          <span>Don't show on startup</span>
+        </label>
+        <div class="about-actions">
+          <button id="about-surprise" class="btn btn-outline">&#9835; Surprise Me</button>
+          <button id="about-start" class="btn btn-accent">Start Exploring</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Expandable Floating Karaoke Drawer above Player -->
+  <div id="player-karaoke-drawer" class="karaoke-drawer" hidden>
+    <div class="karaoke-drawer-head">
+      <strong id="drawer-karaoke-title">Karaoke Lyrics</strong>
+      <div class="karaoke-drawer-actions">
+        <span class="section-hint">Click any line to jump</span>
+        <button id="drawer-karaoke-close" class="icon-btn" title="Hide lyrics">&times;</button>
+      </div>
+    </div>
+    <div id="drawer-karaoke-body" class="karaoke-box karaoke-box-drawer"></div>
+  </div>
+
+  <!-- Persistent Bottom Audio Player -->
+  <footer id="player-bar" class="player-bar" hidden>
+    <audio id="audio-el" preload="metadata"></audio>
+    <div class="player-inner">
+      <div class="player-track" id="player-track-click" title="Open piece details & score viewer">
+        <div id="player-avatar" class="avatar avatar-sm"></div>
+        <div class="player-track-meta">
+          <div id="player-title" class="player-title">—</div>
+          <div id="player-composer" class="player-composer">—</div>
+        </div>
+      </div>
+
+      <div class="player-center">
+        <div class="player-controls">
+          <button id="player-prev" class="ctrl-btn" title="Previous in results">&#9198;</button>
+          <button id="player-play" class="ctrl-btn ctrl-play" title="Play / Pause (Space)">&#9654;</button>
+          <button id="player-next" class="ctrl-btn" title="Next in results">&#9197;</button>
+          <span id="player-live-lyric" class="live-lyric-ticker"></span>
+        </div>
+        <div class="player-timeline">
+          <span id="player-time-cur" class="time-num">0:00</span>
+          <input id="player-seek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Seek audio" />
+          <span id="player-time-dur" class="time-num">0:00</span>
+        </div>
+      </div>
+
+      <div class="player-right">
+        <button id="player-autonext-btn" class="btn btn-sm btn-outline" aria-pressed="false" title="Automatically play next piece when finished (off by default)">
+          Auto-Next: Off
+        </button>
+        <button id="player-karaoke-btn" class="btn btn-sm btn-outline" hidden title="Toggle karaoke lyrics">
+          &#9834; Lyrics
+        </button>
+        <button id="player-score-btn" class="btn btn-sm btn-outline" title="View score & details">
+          Score
+        </button>
+        <label class="vol-wrap" title="Volume">
+          <span aria-hidden="true">&#128266;</span>
+          <input id="player-vol" type="range" min="0" max="1" step="0.02" value="0.9" aria-label="Volume" />
+        </label>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js?v=14"></script>
+</body>
+</html>

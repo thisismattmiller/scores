@@ -1,0 +1,23 @@
+# Uncompressed SQLite DB and build-time caches (the site streams data/catalog.sqlite.gz)
+data/catalog.sqlite
+data/wikidata_cache.json
+
+# Staging / preview artifacts
+_site/
+previews/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.tmp
+*.bak
+
+# Python & secrets
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+*.log
