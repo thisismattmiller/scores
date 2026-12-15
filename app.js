@@ -264,7 +264,7 @@
       applyStateFromUrl(false);
       refreshAll(false);
 
-      // Handle deep link (#song=...), otherwise show welcome/about modal on startup
+      // Handle deep link (#song=... or any filtered/searched URL), otherwise show About modal on startup
       let openedDeepLink = false;
       if (window.location.hash.startsWith("#song=")) {
         const rel = decodeURIComponent(window.location.hash.slice(6));
@@ -274,11 +274,17 @@
           openedDeepLink = true;
         }
       }
+      const isDirectLink =
+        openedDeepLink ||
+        hasActiveFilters() ||
+        state.page > 1 ||
+        state.sort !== "default" ||
+        state.view !== "grid";
 
       setBoot("Ready!", 100);
       setTimeout(() => {
         $("boot-overlay").classList.add("hidden");
-        if (!openedDeepLink) {
+        if (!isDirectLink) {
           try {
             if (window.localStorage.getItem("pd1930_hide_welcome") !== "1") {
               openAboutModal();
