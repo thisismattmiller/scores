@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Upload public-domain generated audio/MIDI/MusicXML/LRC assets to Backblaze B2 bucket 1930-pd-scores.
+# Pass any year's split folder as $1 (e.g. ~/Data/1929-scores-split or ~/Data/1930-scores-split).
 # Uses strict allowlist filters so ZERO HathiTrust/Google score scan images (*.jpg, *.png, _review*) are uploaded.
 
 set -euo pipefail
@@ -19,6 +20,7 @@ rclone copy "$SRC" ":b2:$BUCKET" \
   --b2-key "$BACKBLAZE" \
   --filter "- _review/**" \
   --filter "- _review_thumbs/**" \
+  --filter "- _bundles/**" \
   --filter "+ *.mp3" \
   --filter "+ *.mid" \
   --filter "+ *.musicxml" \
@@ -29,5 +31,6 @@ rclone copy "$SRC" ":b2:$BUCKET" \
   --fast-list \
   --stats 30s \
   --stats-one-line \
+  --stats-log-level NOTICE \
   --log-level NOTICE \
   ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}

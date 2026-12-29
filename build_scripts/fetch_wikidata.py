@@ -16,42 +16,51 @@ from pathlib import Path
 from typing import Any
 
 
-ROOT = Path.home() / "Data" / "1930-scores-split"
+ROOTS = [
+    Path.home() / "Data" / "1930-scores-split",
+    Path.home() / "Data" / "1929-scores-split",
+]
 OUT_CACHE = Path("/Users/m/git/1930-music/site/data/wikidata_cache.json")
-USER_AGENT = "1930PublicDomainMusicArchive/1.0 (https://hdl.handle.net; static-catalog-builder)"
+USER_AGENT = "PublicDomainMusicArchive/1.0 (https://hdl.handle.net; static-catalog-builder)"
 
 
-def collect_qids(root: Path) -> tuple[set[str], set[str]]:
+def collect_qids(roots: list[Path]) -> tuple[set[str], set[str]]:
     people: set[str] = set()
     works: set[str] = set()
-    for hd in sorted(root.iterdir()):
-        if not hd.is_dir() or hd.name.startswith("_"):
+    for root in roots:
+        if not root.exists():
             continue
-        bmeta_p = hd / "metadata.json"
-        if bmeta_p.exists():
-            bm = json.loads(bmeta_p.read_text(encoding="utf-8"))
-            for c in (bm.get("contributors") or []):
-                q = (c.get("wikidata") or {}).get("qid")
-                if q and q.startswith("Q"):
-                    people.add(q)
-        for s in sorted(hd.iterdir()):
-            if not s.is_dir() or s.name.startswith("_"):
+        for hd in sorted(root.iterdir()):
+            if not hd.is_dir() or hd.name.startswith("_"):
                 continue
-            mp = s / "metadata.json"
-            if not mp.exists():
-                continue
-            m = json.loads(mp.read_text(encoding="utf-8"))
-            for c in (m.get("contributors") or []):
-                q = (c.get("wikidata") or {}).get("qid")
-                if q and q.startswith("Q"):
-                    people.add(q)
-            pw = (m.get("parent_work_wikidata") or {}).get("qid")
-            if pw and pw.startswith("Q"):
-                works.add(pw)
-            for po in (m.get("part_of") or []):
-                q = (po.get("wikidata") or {}).get("qid")
-                if q and q.startswith("Q"):
-                    works.add(q)
+            bmeta_p = hd / "metadata.json"
+            if bmeta_p.exists():
+                bm = json.loads(bmeta_p.read_text(encoding="utf-8"))
+                for c in (bm.get("contributors") or []):
+                    q = (c.get("wikidata") or {}).get("qid")
+                    if q and str(q).startswith("Q"):
+                        people.add(str(q))
+            for s in sorted(hd.iterdir()):
+                if not s.is_dir() or s.name.startswith("_"):
+                    continue
+                if not (s / f"{s.name}.mp3").exists():
+                    continue
+                mp = s / "metadata.json"
+                if not mp.exists():
+                    continue
+                m = json.loads(mp.read_text(encoding="utf-8"))
+                for c in (m.get("contributors") or []):
+                    q = (c.get("wikidata") or {}).get("qid")
+                    if q and str(q).startswith("Q"):
+                        people.add(str(q))
+                pw = (m.get("parent_work_wikidata") or {}).get("qid")
+                if pw and str(pw).startswith("Q"):
+                    works.add(str(pw))
+                for po in (m.get("part_of") or []):
+                    if isinstance(po, dict):
+                        q = (po.get("wikidata") or {}).get("qid")
+                        if q and str(q).startswith("Q"):
+                            works.add(str(q))
     return people, works
 
 
@@ -147,7 +156,7 @@ def main() -> None:
     if OUT_CACHE.exists():
         cache = json.loads(OUT_CACHE.read_text(encoding="utf-8"))
 
-    people, works = collect_qids(ROOT)
+    people, works = collect_qids(ROOTS)
     all_qids = sorted((people | works) - set(cache.keys()))
     print(f"[wikidata] People={len(people)} Works={len(works)} Cached={len(cache)} ToFetch={len(all_qids)}", flush=True)
 

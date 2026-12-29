@@ -53,6 +53,7 @@
   // Current filter & pagination state
   const state = {
     q: "",
+    year: null,
     kind: null,
     mode: null,
     genre: null,
@@ -190,10 +191,16 @@
     const canGzip = typeof DecompressionStream !== "undefined";
     if (canGzip && CFG.dbUrlGz) {
       try {
-        setBoot("Downloading compressed SQLite catalog (4.5 MB)…", 25);
+        setBoot("Downloading compressed SQLite catalog…", 25);
         const resp = await fetch(CFG.dbUrlGz);
         if (resp.ok) {
-          setBoot("Decompressing catalog in browser…", 65);
+          const cl = Number(resp.headers.get("content-length") || 0);
+          setBoot(
+            cl > 0
+              ? `Decompressing catalog (${(cl / 1048576).toFixed(1)} MB) in browser…`
+              : "Decompressing catalog in browser…",
+            65
+          );
           const ds = new DecompressionStream("gzip");
           const decompressed = resp.body.pipeThrough(ds);
           const buf = await new Response(decompressed).arrayBuffer();
@@ -251,13 +258,33 @@
         if (b.hathi_dir) bookByHathiDir.set(b.hathi_dir, b.id);
       }
 
-      // Hero stats
+      // Hero & About modal stats (hydrated dynamically from SQLite)
       const st = queryOne(
-        "SELECT COUNT(*) AS n_songs, SUM(duration_s) AS tot_dur, SUM(has_lrc) AS n_lrc, COUNT(DISTINCT book_id) AS n_books FROM songs"
+        `SELECT COUNT(*) AS n_songs,
+                SUM(duration_s) AS tot_dur,
+                SUM(has_lrc) AS n_lrc,
+                COUNT(DISTINCT book_id) AS n_books,
+                SUM(CASE WHEN mode = 'combined_ensemble' THEN 1 ELSE 0 END) AS n_combined,
+                MIN(collection_year) AS min_year,
+                MAX(collection_year) AS max_year
+         FROM songs`
       );
       const hrs = Math.round((st.tot_dur || 0) / 3600);
+      const yearRange =
+        st.min_year && st.max_year && st.min_year !== st.max_year
+          ? `${st.min_year}–${st.max_year}`
+          : String(st.max_year || "");
       $("hero-stats").textContent =
         `${st.n_songs.toLocaleString()} Synthesized Works · ${hrs.toLocaleString()} Hours`;
+      document.title = `Public Domain Score Collection — ${st.n_songs.toLocaleString()} Synthesized Works`;
+      if (yearRange) {
+        if ($("about-badge-years")) $("about-badge-years").textContent = `Public Domain · ${yearRange}`;
+        if ($("about-years-range")) $("about-years-range").textContent = yearRange;
+      }
+      if ($("about-badge-works")) $("about-badge-works").textContent = `${st.n_songs.toLocaleString()} Works`;
+      if ($("about-count-works")) $("about-count-works").textContent = `${st.n_songs.toLocaleString()} pieces`;
+      if ($("about-count-books")) $("about-count-books").textContent = `${st.n_books.toLocaleString()} volumes`;
+      if ($("about-count-combined")) $("about-count-combined").textContent = Number(st.n_combined || 0).toLocaleString();
 
       renderFeaturedComposers();
       bindEvents();
@@ -286,7 +313,7 @@
         $("boot-overlay").classList.add("hidden");
         if (!isDirectLink) {
           try {
-            if (window.localStorage.getItem("pd1930_hide_welcome") !== "1") {
+            if (window.localStorage.getItem("pd_scores_hide_welcome") !== "1") {
               openAboutModal();
             }
           } catch {
@@ -352,6 +379,10 @@
     }
     if (state.onlyLrc && omit !== "lrc") {
       clauses.push("s.has_lrc = 1");
+    }
+    if (state.year && omit !== "year") {
+      clauses.push("s.collection_year = ?");
+      params.push(state.year);
     }
     if (state.kind && omit !== "kind") {
       clauses.push("s.kind = ?");
@@ -425,6 +456,7 @@
 
     if (state.q.trim()) params.set("q", state.q.trim());
     if (state.onlyLrc) params.set("lyrics", "1");
+    if (state.year) params.set("year", String(state.year));
     if (state.kind) params.set("kind", state.kind);
     if (state.mode) params.set("mode", state.mode);
     if (state.genre) params.set("genre", state.genre);
@@ -466,6 +498,8 @@
       const p = new URLSearchParams(window.location.search);
       state.q = p.get("q") || "";
       state.onlyLrc = p.get("lyrics") === "1" || p.get("lyrics") === "true";
+      const yrParam = parseInt(p.get("year") || "", 10);
+      state.year = isFinite(yrParam) && yrParam > 0 ? yrParam : null;
       state.kind = p.get("kind") || null;
       state.mode = p.get("mode") || null;
       state.genre = p.get("genre") || null;
@@ -543,7 +577,7 @@
     const offset = (state.page - 1) * PAGE_SIZE;
 
     currentRows = queryAll(
-      `SELECT s.id, s.book_id, s.hathi_dir, s.song_dir, s.rel_path, s.title, s.title_en,
+      `SELECT s.id, s.book_id, s.collection_year, s.hathi_dir, s.song_dir, s.rel_path, s.title, s.title_en,
               s.subtitle, s.opus, s.printed_page,
               s.kind, s.part, s.language, s.key_sig, s.tempo_bpm, s.mode, s.duration_s,
               s.has_lrc, s.primary_composer, s.primary_composer_qid, s.primary_genre,
@@ -597,6 +631,7 @@
           </div>
           <div class="card-book" title="${escHtml(s.book_title)}">${escHtml(s.book_title)}${s.printed_page ? ` · p. ${escHtml(s.printed_page)}` : ""}</div>
           <div class="card-badges">
+            ${s.collection_year ? `<span class="badge">${escHtml(s.collection_year)}</span>` : ""}
             ${s.kind ? `<span class="badge">${escHtml(s.kind)}</span>` : ""}
             ${s.primary_genre && s.primary_genre !== s.kind ? `<span class="badge">${escHtml(s.primary_genre)}</span>` : ""}
             ${s.mode && s.mode !== "standard" ? `<span class="badge badge-orch">${escHtml(modeLabel(s.mode))}</span>` : ""}
@@ -669,6 +704,14 @@
       wLrc.params
     );
     $("count-lrc").textContent = (lrcRow ? lrcRow.cnt : 0).toLocaleString();
+
+    // Collection Year
+    const wYear = buildWhere("year");
+    const yearRows = queryAll(
+      `SELECT s.collection_year AS val, COUNT(*) AS cnt FROM songs s ${wYear.sql} GROUP BY s.collection_year ORDER BY val DESC`,
+      wYear.params
+    );
+    renderFacetList("facet-year", yearRows, state.year, "facet-year", (v) => String(v));
 
     // Kind
     const wKind = buildWhere("kind");
@@ -798,6 +841,7 @@
     const chips = [];
     if (state.q.trim()) chips.push({ k: "q", label: `Search: “${state.q.trim()}”` });
     if (state.onlyLrc) chips.push({ k: "onlyLrc", label: "Karaoke Lyrics Only" });
+    if (state.year) chips.push({ k: "year", label: `Year: ${state.year}` });
     if (state.kind) chips.push({ k: "kind", label: `Kind: ${state.kind}` });
     if (state.mode) chips.push({ k: "mode", label: `Layout: ${modeLabel(state.mode)}` });
     if (state.genre) chips.push({ k: "genre", label: `Genre: ${state.genre}` });
@@ -823,6 +867,7 @@
 
   function resetAllFilters() {
     state.q = "";
+    state.year = null;
     state.kind = null;
     state.mode = null;
     state.genre = null;
@@ -1169,6 +1214,7 @@
 
     // Badges
     const badges = [];
+    if (song.collection_year) badges.push(`<span class="badge">${escHtml(song.collection_year)}</span>`);
     if (song.kind) badges.push(`<span class="badge">${escHtml(song.kind)}</span>`);
     if (song.part) badges.push(`<span class="badge badge-part">Part: ${escHtml(song.part)}</span>`);
     if (song.mode && song.mode !== "standard") badges.push(`<span class="badge badge-orch">${escHtml(modeLabel(song.mode))}</span>`);
@@ -1295,7 +1341,7 @@
     $("detail-book").innerHTML = `
       <div><strong>${escHtml(song.book_title)}</strong></div>
       <div class="person-desc" style="margin-top:3px;">
-        ${[song.book_publisher, song.book_year, song.score_form].filter(Boolean).map(escHtml).join(" · ")}
+        ${[song.book_publisher, song.book_year || song.collection_year, song.score_form].filter(Boolean).map(escHtml).join(" · ")}
       </div>
       <div class="person-links" style="margin-top:6px;">
         <button data-jump-book="${song.book_id}">Browse all ${song.book_song_count.toLocaleString()} pieces in this volume</button>
@@ -1350,7 +1396,7 @@
     const chk = $("about-dont-show");
     if (chk) {
       try {
-        chk.checked = window.localStorage.getItem("pd1930_hide_welcome") === "1";
+        chk.checked = window.localStorage.getItem("pd_scores_hide_welcome") === "1";
       } catch {
         chk.checked = false;
       }
@@ -1363,8 +1409,8 @@
     const chk = $("about-dont-show");
     if (chk) {
       try {
-        if (chk.checked) window.localStorage.setItem("pd1930_hide_welcome", "1");
-        else window.localStorage.removeItem("pd1930_hide_welcome");
+        if (chk.checked) window.localStorage.setItem("pd_scores_hide_welcome", "1");
+        else window.localStorage.removeItem("pd_scores_hide_welcome");
       } catch {
         // ignore storage restrictions
       }
@@ -1615,6 +1661,7 @@
     return Boolean(
       state.q.trim() ||
         state.onlyLrc ||
+        state.year ||
         state.kind ||
         state.mode ||
         state.genre ||
@@ -1638,16 +1685,21 @@
   function playRandomFromCurrent() {
     let row = null;
     const prevId = playingSong ? playingSong.id : -1;
-    const excludeMinstrelSql = `NOT EXISTS (
-      SELECT 1 FROM song_subjects ss
-      WHERE ss.song_id = s.id AND (
-        LOWER(ss.subject) LIKE '%blackface%' OR LOWER(ss.subject) LIKE '%minstrel%'
+    const excludeMinstrelSql = `(
+      NOT EXISTS (
+        SELECT 1 FROM song_subjects ss
+        WHERE ss.song_id = s.id AND (
+          LOWER(ss.subject) LIKE '%blackface%' OR LOWER(ss.subject) LIKE '%minstrel%'
+        )
       )
+      AND s.search_text NOT LIKE '%blackface%'
+      AND s.search_text NOT LIKE '%minstrel%'
+      AND s.search_text NOT LIKE '%coon song%'
     )`;
     if (!hasActiveFilters()) {
-      // Curated lively 1930s pool: dances, fox-trots, jazz, ragtime, operetta, musical theatre,
+      // Curated lively public-domain pool: dances, fox-trots, jazz, ragtime, operetta, musical theatre,
       // brass band, orchestral, combined ensembles, marches, waltzes, and upbeat chamber/folk works
-      // (excludes slow hymns and blackface/minstrel music)
+      // (excludes slow hymns, exercises, and blackface/minstrel music)
       row = queryOne(
         `
         SELECT s.id FROM songs s
@@ -1805,7 +1857,10 @@
       }
       const btn = e.target.closest(".facet-item");
       if (!btn) return;
-      if (btn.dataset.facetKind !== undefined) {
+      if (btn.dataset.facetYear !== undefined) {
+        const yr = Number(btn.dataset.facetYear);
+        state.year = state.year === yr ? null : yr;
+      } else if (btn.dataset.facetKind !== undefined) {
         state.kind = state.kind === btn.dataset.facetKind ? null : btn.dataset.facetKind;
       } else if (btn.dataset.facetMode !== undefined) {
         state.mode = state.mode === btn.dataset.facetMode ? null : btn.dataset.facetMode;

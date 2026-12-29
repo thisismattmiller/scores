@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>1930 Public Domain Score Collection — 11,157 Synthesized Works</title>
+  <title>Public Domain Score Collection</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=5" />
-  <script src="config.js?v=7"></script>
+  <link rel="stylesheet" href="styles.css?v=6" />
+  <script src="config.js?v=8"></script>
   <script src="vendor/sql-wasm.js"></script>
   <script src="vendor/opensheetmusicdisplay.min.js" defer></script>
 </head>
@@ -17,8 +17,8 @@
   <div id="boot-overlay" class="boot-overlay">
     <div class="boot-card">
       <div class="boot-clef" aria-hidden="true">&#119070;</div>
-      <h1>1930 Public Domain Score Collection</h1>
-      <p id="boot-status">Loading client-side SQLite catalog (4.5 MB)…</p>
+      <h1>Public Domain Score Collection</h1>
+      <p id="boot-status">Loading client-side SQLite catalog…</p>
       <div class="boot-bar"><div id="boot-bar-fill" class="boot-bar-fill"></div></div>
     </div>
   </div>
@@ -29,7 +29,7 @@
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">&#119070;</span>
         <div>
-          <h1 class="brand-title">1930 Public Domain Score Collection</h1>
+          <h1 class="brand-title">Public Domain Score Collection</h1>
           <p class="brand-sub" id="hero-stats">Loading collection statistics…</p>
         </div>
       </div>
@@ -87,6 +87,12 @@
           <span class="facet-count" id="count-lrc">—</span>
         </label>
       </div>
+
+      <!-- Collection Year -->
+      <details class="facet-group" open>
+        <summary>Collection Year</summary>
+        <div id="facet-year" class="facet-list"></div>
+      </details>
 
       <!-- Kind -->
       <details class="facet-group" open>
@@ -320,10 +326,10 @@
         <div class="modal-header-top">
           <div class="modal-header-text">
             <div class="modal-badges">
-              <span class="badge">Public Domain · 1930</span>
-              <span class="badge badge-part">11,157 Works</span>
+              <span class="badge" id="about-badge-years">Public Domain</span>
+              <span class="badge badge-part" id="about-badge-works">Synthesized Works</span>
             </div>
-            <h2 id="about-title">1930 Public Domain Score Collection</h2>
+            <h2 id="about-title">Public Domain Score Collection</h2>
           </div>
           <div class="modal-header-actions">
             <button id="about-close" class="icon-btn modal-close-btn" title="Close (Esc)">&times;</button>
@@ -333,8 +339,8 @@
 
       <div class="about-body">
         <p class="about-lead">
-          Every work published in <strong>1930</strong> is now in the U.S. public domain. This interactive collection brings together
-          <strong>11,157 pieces</strong> across <strong>628 volumes</strong> digitized by
+          Every work published in <strong id="about-years-range">1929–1930</strong> is now in the U.S. public domain. This interactive collection brings together
+          <strong id="about-count-works">thousands of pieces</strong> across <strong id="about-count-books">hundreds of volumes</strong> digitized by
           <a href="https://www.hathitrust.org/" target="_blank" rel="noopener">HathiTrust</a> partner libraries — spanning fox-trots,
           jazz, ragtime, folk songbooks, operettas, hymns, brass bands, string quartets, and orchestral scores.
         </p>
@@ -361,21 +367,13 @@
               <a href="https://www.fluidsynth.org/" target="_blank" rel="noopener">FluidSynth</a>
               using the
               <a href="https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/" target="_blank" rel="noopener">MuseScore General</a>
-              SoundFont, including 44 automated multi-part ensemble &amp; 4-hand piano combinations.
+              SoundFont, including <span id="about-count-combined">over 100</span> automated multi-part ensemble &amp; 4-hand piano combinations.
             </p>
           </div>
         </div>
 
-        <div class="about-downloads">
-          <div class="about-downloads-head">Bulk Downloads (All 11,157 Works)</div>
-          <div class="about-downloads-row">
-            <a id="about-dl-midi" class="btn btn-sm btn-outline" href="https://f001.backblazeb2.com/file/1930-pd-scores/_bundles/1930-pd-scores-midi.tar.xz" download>&#8595; All MIDI Files (17.5 MB .tar.xz)</a>
-            <a id="about-dl-xml" class="btn btn-sm btn-outline" href="https://f001.backblazeb2.com/file/1930-pd-scores/_bundles/1930-pd-scores-musicxml.tar.xz" download>&#8595; All MusicXML Files (39.5 MB .tar.xz)</a>
-          </div>
-        </div>
-
         <p class="about-note">
-          <strong>Note on automated transcription:</strong> Because these performances and lyrics are generated directly from 1930 print scans, you may occasionally hear unusual notes or see OCR quirks. Open any piece and click <strong>HathiTrust &#8599;</strong> to inspect the original scanned pages.
+          <strong>Note on automated transcription:</strong> Because these performances and lyrics are generated directly from historical print scans, you may occasionally hear unusual notes or see OCR quirks. Open any piece and click <strong>HathiTrust &#8599;</strong> to inspect the original scanned pages.
         </p>
       </div>
 
@@ -448,7 +446,7 @@
     </div>
   </footer>
 
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "f09496fc47cb4d31ae2591c0f4945c3e"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

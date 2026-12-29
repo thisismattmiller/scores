@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Local dev server for the 1930 Public Domain Score Archive static site.
+"""Local dev server for the Public Domain Score Collection static site.
 
 Serves:
   - /           -> /Users/m/git/1930-music/site/
-  - /assets/... -> ~/Data/1930-scores-split/... (ONLY .mp3, .mid, .musicxml, .lrc; blocks score images!)
+  - /assets/... -> ~/Data/1930-scores-split/... and ~/Data/1929-scores-split/...
+                   (ONLY .mp3, .mid, .musicxml, .lrc; blocks score images!)
 
 Includes HTTP Byte-Range support so browser MP3 scrubbing & karaoke seeking work smoothly.
 """
@@ -21,7 +22,10 @@ from pathlib import Path
 
 
 SITE_DIR = Path(__file__).resolve().parent
-ASSETS_ROOT = (Path.home() / "Data" / "1930-scores-split").resolve()
+ASSETS_ROOTS = [
+    (Path.home() / "Data" / "1930-scores-split").resolve(),
+    (Path.home() / "Data" / "1929-scores-split").resolve(),
+]
 ALLOWED_ASSET_EXTS = {".mp3", ".mid", ".musicxml", ".lrc"}
 
 mimetypes.add_type("application/wasm", ".wasm")
@@ -43,14 +47,15 @@ class ArchiveHandler(SimpleHTTPRequestHandler):
 
     def _resolve_asset(self, raw_path: str) -> Path | None:
         rel = urllib.parse.unquote(raw_path[len("/assets/") :]).lstrip("/")
-        candidate = (ASSETS_ROOT / rel).resolve()
-        if not str(candidate).startswith(str(ASSETS_ROOT) + os.sep):
-            return None
-        if candidate.suffix.lower() not in ALLOWED_ASSET_EXTS:
-            return None
-        if not candidate.is_file():
-            return None
-        return candidate
+        for root in ASSETS_ROOTS:
+            candidate = (root / rel).resolve()
+            if not str(candidate).startswith(str(root) + os.sep):
+                continue
+            if candidate.suffix.lower() not in ALLOWED_ASSET_EXTS:
+                return None
+            if candidate.is_file():
+                return candidate
+        return None
 
     def do_GET(self) -> None:
         parsed = urllib.parse.urlsplit(self.path)
@@ -106,15 +111,16 @@ class ArchiveHandler(SimpleHTTPRequestHandler):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Serve the 1930 PD Score Archive locally.")
+    parser = argparse.ArgumentParser(description="Serve the Public Domain Score Collection locally.")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--host", default="127.0.0.1")
     args = parser.parse_args()
 
     server = ThreadingHTTPServer((args.host, args.port), ArchiveHandler)
-    print(f"Serving 1930 PD Score Archive at http://{args.host}:{args.port}/", flush=True)
-    print(f"  Static site : {SITE_DIR}", flush=True)
-    print(f"  Public assets: {ASSETS_ROOT} (.mp3, .mid, .musicxml, .lrc only)", flush=True)
+    print(f"Serving Public Domain Score Collection at http://{args.host}:{args.port}/", flush=True)
+    print(f"  Static site  : {SITE_DIR}", flush=True)
+    for root in ASSETS_ROOTS:
+        print(f"  Public assets: {root} (.mp3, .mid, .musicxml, .lrc only)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
