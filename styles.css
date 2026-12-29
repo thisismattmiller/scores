@@ -1919,6 +1919,257 @@ body.has-player .modal-dialog {
   gap: 8px;
 }
 
+/* Curated Playlists Ribbon & Active Playlist Banner */
+.ribbon-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+
+.ribbon-tabs {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.ribbon-tab {
+  border: 1px solid var(--rule);
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--peacock);
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 5px 11px;
+  border-radius: 3px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.ribbon-tab:hover {
+  background: #ffffff;
+  border-color: var(--peacock-mid);
+}
+
+.ribbon-tab.active {
+  background: var(--peacock);
+  color: #ffffff;
+  border-color: var(--peacock);
+}
+
+.ribbon-tab-count {
+  font-size: 10.5px;
+  color: var(--marigold-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.ribbon-tab:not(.active) .ribbon-tab-count {
+  color: var(--peacock-mid);
+}
+
+.playlist-cat-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.playlist-cat-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.playlist-cat-btn:hover {
+  color: var(--peacock);
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.playlist-cat-btn.active {
+  background: #ffffff;
+  color: var(--poppy);
+  border-color: var(--poppy);
+}
+
+.playlist-strip {
+  display: flex;
+  gap: 9px;
+  overflow-x: auto;
+  padding-bottom: 5px;
+  scrollbar-width: thin;
+}
+
+.playlist-card {
+  flex: 0 0 228px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 9px 11px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--peacock-mid);
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.playlist-card:hover {
+  border-color: var(--peacock);
+  border-left-color: var(--poppy);
+  background: #ffffff;
+}
+
+.playlist-card.active {
+  background: var(--peacock);
+  border-color: var(--peacock);
+  border-left-color: var(--marigold);
+  color: #ffffff;
+}
+
+.playlist-card-cat {
+  font-family: var(--display);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--poppy);
+}
+
+.playlist-card.active .playlist-card-cat {
+  color: var(--marigold-bright);
+}
+
+.playlist-card-title {
+  font-family: var(--serif);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.22;
+  color: var(--ink);
+}
+
+.playlist-card.active .playlist-card-title {
+  color: #ffffff;
+}
+
+.playlist-card-meta {
+  font-size: 11px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.playlist-card.active .playlist-card-meta {
+  color: #cfe3e8;
+}
+
+.playlist-banner {
+  background: var(--peacock);
+  color: #ffffff;
+  border: 1px solid var(--peacock);
+  border-bottom: 3px solid var(--marigold);
+  border-radius: 4px;
+  padding: 15px 18px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.playlist-banner-info {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.playlist-banner-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+}
+
+.playlist-banner-eyebrow .badge {
+  background: var(--marigold);
+  color: var(--ink);
+  border-color: var(--marigold);
+}
+
+.playlist-banner-stats {
+  font-size: 11.5px;
+  color: #cfe3e8;
+  font-variant-numeric: tabular-nums;
+}
+
+.playlist-banner-title {
+  margin: 0 0 4px;
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #ffffff;
+}
+
+.playlist-banner-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #d7e8ec;
+}
+
+.playlist-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.playlist-banner .btn-outline {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.playlist-banner .btn-outline:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: #ffffff;
+}
+
+.card-track-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 19px;
+  padding: 0 5px;
+  margin-right: 5px;
+  border-radius: 2px;
+  background: var(--peacock);
+  color: var(--marigold-bright);
+  font-family: var(--display);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  vertical-align: 1px;
+}
+
 /* Responsive */
 @media (max-width: 680px) {
   .about-grid {

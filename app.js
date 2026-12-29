@@ -48,11 +48,16 @@
   let personByNameLower = new Map();
   let booksById = new Map();
   let bookByHathiDir = new Map();
+  let playlists = [];
+  let playlistById = new Map();
+  let activePlaylistCategory = "All";
+  let activeRibbonTab = "playlists";
   let isApplyingUrl = false;
 
   // Current filter & pagination state
   const state = {
     q: "",
+    playlistId: null,
     year: null,
     kind: null,
     mode: null,
@@ -258,6 +263,9 @@
         if (b.hathi_dir) bookByHathiDir.set(b.hathi_dir, b.id);
       }
 
+      // Load curated playlists JSON and resolve rel_path -> song IDs in SQLite
+      await loadPlaylists();
+
       // Hero & About modal stats (hydrated dynamically from SQLite)
       const st = queryOne(
         `SELECT COUNT(*) AS n_songs,
@@ -287,8 +295,10 @@
       if ($("about-count-combined")) $("about-count-combined").textContent = Number(st.n_combined || 0).toLocaleString();
 
       renderFeaturedComposers();
+      renderPlaylistsRibbon();
       bindEvents();
       applyStateFromUrl(false);
+      setRibbonTab(state.personId && !state.playlistId ? "composers" : "playlists");
       refreshAll(false);
 
       // Handle deep link (#song=... or any filtered/searched URL), otherwise show About modal on startup
@@ -328,8 +338,132 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Featured Composers Strip (top contributors with Wikimedia portraits)
+  // Curated Playlists & Featured Composers Ribbon
   // ---------------------------------------------------------------------------
+
+  async function loadPlaylists() {
+    playlists = [];
+    playlistById = new Map();
+    try {
+      const resp = await fetch(CFG.playlistsUrl || "data/playlists.json");
+      if (!resp.ok) return;
+      const raw = await resp.json();
+      if (!Array.isArray(raw)) return;
+      for (const pl of raw) {
+        const tracks = Array.isArray(pl.tracks) ? pl.tracks : [];
+        if (!tracks.length) continue;
+        const placeholders = tracks.map(() => "?").join(",");
+        const found = queryAll(
+          `SELECT id, rel_path, duration_s, has_lrc FROM songs WHERE rel_path IN (${placeholders})`,
+          tracks
+        );
+        const byRel = new Map(found.map((r) => [r.rel_path, r]));
+        const songIds = [];
+        const trackPosById = new Map();
+        let dur = 0;
+        let lrc = 0;
+        for (const rp of tracks) {
+          const row = byRel.get(rp);
+          if (!row) continue;
+          songIds.push(row.id);
+          trackPosById.set(row.id, songIds.length);
+          dur += Number(row.duration_s || 0);
+          if (row.has_lrc) lrc += 1;
+        }
+        if (!songIds.length) continue;
+        const enriched = {
+          ...pl,
+          songIds,
+          trackPosById,
+          track_count: songIds.length,
+          duration_s: dur,
+          lrc_count: lrc,
+        };
+        playlists.push(enriched);
+        playlistById.set(enriched.id, enriched);
+      }
+    } catch (err) {
+      console.warn("Could not load curated playlists:", err);
+    }
+  }
+
+  function setRibbonTab(tab) {
+    activeRibbonTab = tab === "composers" ? "composers" : "playlists";
+    const isPl = activeRibbonTab === "playlists";
+    $("ribbon-tab-playlists").classList.toggle("active", isPl);
+    $("ribbon-tab-playlists").setAttribute("aria-selected", String(isPl));
+    $("ribbon-tab-composers").classList.toggle("active", !isPl);
+    $("ribbon-tab-composers").setAttribute("aria-selected", String(!isPl));
+    $("playlist-strip").hidden = !isPl;
+    $("playlist-cat-bar").hidden = !isPl;
+    $("composer-strip").hidden = isPl;
+    $("composer-ribbon-hint").hidden = isPl;
+  }
+
+  function formatMins(sec) {
+    if (!sec || !isFinite(sec)) return "";
+    const mins = Math.round(sec / 60);
+    if (mins >= 60) {
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return m ? `${h}h ${m}m` : `${h}h`;
+    }
+    return `${mins} min`;
+  }
+
+  function renderPlaylistsRibbon() {
+    const cntEl = $("playlist-tab-count");
+    if (cntEl) cntEl.textContent = playlists.length ? `(${playlists.length})` : "";
+
+    const cats = ["All", ...new Set(playlists.map((p) => p.category).filter(Boolean))];
+    $("playlist-cat-bar").innerHTML = cats
+      .map(
+        (cat) =>
+          `<button class="playlist-cat-btn ${activePlaylistCategory === cat ? "active" : ""}" data-pl-cat="${escHtml(cat)}">${escHtml(cat)}</button>`
+      )
+      .join("");
+
+    const visible =
+      activePlaylistCategory === "All"
+        ? playlists
+        : playlists.filter((p) => p.category === activePlaylistCategory);
+
+    $("playlist-strip").innerHTML = visible
+      .map((pl) => {
+        const isActive = state.playlistId === pl.id;
+        const metaParts = [`${pl.track_count} tracks`, formatMins(pl.duration_s)];
+        if (pl.lrc_count > 0) metaParts.push(`${pl.lrc_count} karaoke`);
+        return `
+        <button class="playlist-card ${isActive ? "active" : ""}" data-playlist-id="${escHtml(pl.id)}" title="${escHtml(pl.description || pl.title)}">
+          <div class="playlist-card-cat">${escHtml(pl.category || "Playlist")}</div>
+          <div class="playlist-card-title">${escHtml(pl.title)}</div>
+          <div class="playlist-card-meta">${escHtml(metaParts.join(" · "))}</div>
+        </button>`;
+      })
+      .join("");
+  }
+
+  function syncPlaylistStripActive() {
+    for (const el of $("playlist-strip").querySelectorAll(".playlist-card")) {
+      el.classList.toggle("active", state.playlistId === el.dataset.playlistId);
+    }
+  }
+
+  function renderActivePlaylistBanner() {
+    const banner = $("active-playlist-banner");
+    const pl = state.playlistId ? playlistById.get(state.playlistId) : null;
+    if (!pl) {
+      banner.hidden = true;
+      return;
+    }
+    banner.hidden = false;
+    $("pl-banner-cat").textContent = pl.category || "Curated Playlist";
+    const stats = [`${pl.track_count} tracks`, formatMins(pl.duration_s)];
+    if (pl.lrc_count > 0) stats.push(`${pl.lrc_count} with karaoke lyrics`);
+    $("pl-banner-stats").textContent = stats.join(" · ");
+    $("pl-banner-title").textContent = pl.title;
+    $("pl-banner-desc").textContent = pl.description || "";
+  }
 
   function renderFeaturedComposers() {
     const featured = queryAll(
@@ -375,6 +509,13 @@
       for (const tok of tokens) {
         clauses.push("s.search_text LIKE ?");
         params.push(`%${tok}%`);
+      }
+    }
+    if (state.playlistId && omit !== "playlist") {
+      const pl = playlistById.get(state.playlistId);
+      if (pl && pl.songIds.length) {
+        clauses.push(`s.id IN (${pl.songIds.map(() => "?").join(",")})`);
+        params.push(...pl.songIds);
       }
     }
     if (state.onlyLrc && omit !== "lrc") {
@@ -440,6 +581,13 @@
       case "book_order":
         return "ORDER BY s.book_id ASC, s.song_order ASC, s.id ASC";
       default:
+        if (state.playlistId) {
+          const pl = playlistById.get(state.playlistId);
+          if (pl && pl.songIds.length) {
+            const whens = pl.songIds.map((id, idx) => `WHEN ${id} THEN ${idx}`).join(" ");
+            return `ORDER BY CASE s.id ${whens} ELSE 999999 END`;
+          }
+        }
         // Featured default: pieces with composer portraits & synced lyrics surface gracefully, ordered by title
         return "ORDER BY (s.primary_composer_qid IS NULL), s.has_lrc DESC, LOWER(s.title) ASC";
     }
@@ -455,6 +603,7 @@
     if (curAssets) params.set("assets", curAssets);
 
     if (state.q.trim()) params.set("q", state.q.trim());
+    if (state.playlistId) params.set("playlist", state.playlistId);
     if (state.onlyLrc) params.set("lyrics", "1");
     if (state.year) params.set("year", String(state.year));
     if (state.kind) params.set("kind", state.kind);
@@ -497,6 +646,8 @@
     try {
       const p = new URLSearchParams(window.location.search);
       state.q = p.get("q") || "";
+      const plParam = p.get("playlist");
+      state.playlistId = plParam && playlistById.has(plParam) ? plParam : null;
       state.onlyLrc = p.get("lyrics") === "1" || p.get("lyrics") === "true";
       const yrParam = parseInt(p.get("year") || "", 10);
       state.year = isFinite(yrParam) && yrParam > 0 ? yrParam : null;
@@ -560,10 +711,12 @@
   // ---------------------------------------------------------------------------
 
   function refreshAll(pushUrl = true) {
+    renderActivePlaylistBanner();
     renderResults();
     renderFacets();
     renderActiveChips();
     syncComposerStripActive();
+    syncPlaylistStripActive();
     syncUrlFromState(pushUrl);
   }
 
@@ -572,9 +725,11 @@
     const countRow = queryOne(`SELECT COUNT(*) AS cnt FROM songs s ${sql}`, params);
     totalMatches = countRow ? countRow.cnt : 0;
 
-    const totalPages = Math.max(1, Math.ceil(totalMatches / PAGE_SIZE));
+    const activePl = state.playlistId ? playlistById.get(state.playlistId) : null;
+    const effPageSize = activePl ? Math.max(PAGE_SIZE, activePl.songIds.length) : PAGE_SIZE;
+    const totalPages = Math.max(1, Math.ceil(totalMatches / effPageSize));
     if (state.page > totalPages) state.page = totalPages;
-    const offset = (state.page - 1) * PAGE_SIZE;
+    const offset = (state.page - 1) * effPageSize;
 
     currentRows = queryAll(
       `SELECT s.id, s.book_id, s.collection_year, s.hathi_dir, s.song_dir, s.rel_path, s.title, s.title_en,
@@ -587,7 +742,7 @@
        ${sql}
        ${getOrderBy()}
        LIMIT ? OFFSET ?`,
-      [...params, PAGE_SIZE, offset]
+      [...params, effPageSize, offset]
     );
 
     $("result-count").textContent = `${totalMatches.toLocaleString()} ${totalMatches === 1 ? "piece" : "pieces"}`;
@@ -615,12 +770,13 @@
         const playGlyph = isPlaying && !audioEl.paused ? "&#10074;&#10074;" : "&#9654;";
         const showEn = s.title_en && s.title_en.toLowerCase() !== s.title.toLowerCase();
         const playTitle = s.part ? `${s.title} (${s.part})` : s.title;
+        const trackNum = activePl ? activePl.trackPosById.get(s.id) : null;
         return `
         <article class="song-card ${isPlaying ? "playing" : ""}" data-song-id="${s.id}">
           <div class="card-top">
             <button class="card-play" data-play-id="${s.id}" title="Play ${escHtml(playTitle)}">${playGlyph}</button>
             <div class="card-head-text">
-              <h3 class="card-title">${escHtml(s.title)}</h3>
+              <h3 class="card-title">${trackNum ? `<span class="card-track-num">${trackNum}</span>` : ""}${escHtml(s.title)}</h3>
               ${showEn ? `<div class="card-title-en">${escHtml(s.title_en)}</div>` : ""}
               ${s.part ? `<div class="card-part" title="Part: ${escHtml(s.part)}"><span class="card-part-label">Part</span> ${escHtml(s.part)}</div>` : ""}
               <div class="card-composer">
@@ -839,6 +995,10 @@
 
   function renderActiveChips() {
     const chips = [];
+    if (state.playlistId) {
+      const pl = playlistById.get(state.playlistId);
+      chips.push({ k: "playlistId", label: `Playlist: ${pl ? pl.title : state.playlistId}` });
+    }
     if (state.q.trim()) chips.push({ k: "q", label: `Search: “${state.q.trim()}”` });
     if (state.onlyLrc) chips.push({ k: "onlyLrc", label: "Karaoke Lyrics Only" });
     if (state.year) chips.push({ k: "year", label: `Year: ${state.year}` });
@@ -867,6 +1027,7 @@
 
   function resetAllFilters() {
     state.q = "";
+    state.playlistId = null;
     state.year = null;
     state.kind = null;
     state.mode = null;
@@ -1660,6 +1821,7 @@
   function hasActiveFilters() {
     return Boolean(
       state.q.trim() ||
+        state.playlistId ||
         state.onlyLrc ||
         state.year ||
         state.kind ||
@@ -1795,6 +1957,53 @@
       refreshAll();
     });
 
+    $("btn-playlists").addEventListener("click", () => {
+      setRibbonTab("playlists");
+      const rib = $("discovery-ribbon");
+      if (rib) rib.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+
+    $("ribbon-tab-playlists").addEventListener("click", () => setRibbonTab("playlists"));
+    $("ribbon-tab-composers").addEventListener("click", () => setRibbonTab("composers"));
+
+    $("playlist-cat-bar").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-pl-cat]");
+      if (!btn) return;
+      activePlaylistCategory = btn.dataset.plCat;
+      renderPlaylistsRibbon();
+    });
+
+    $("playlist-strip").addEventListener("click", (e) => {
+      const card = e.target.closest("[data-playlist-id]");
+      if (!card) return;
+      const pid = card.dataset.playlistId;
+      state.playlistId = state.playlistId === pid ? null : pid;
+      if (state.playlistId) {
+        state.sort = "default";
+        $("sort-select").value = "default";
+      }
+      state.page = 1;
+      refreshAll();
+    });
+
+    $("pl-play-all").addEventListener("click", () => {
+      if (!currentRows.length) return;
+      setAutoPlayNext(true);
+      playSongById(currentRows[0].id, 0, false);
+    });
+
+    $("pl-shuffle").addEventListener("click", () => {
+      if (!currentRows.length) return;
+      setAutoPlayNext(true);
+      playRandomFromCurrent();
+    });
+
+    $("pl-close").addEventListener("click", () => {
+      state.playlistId = null;
+      state.page = 1;
+      refreshAll();
+    });
+
     $("btn-about").addEventListener("click", openAboutModal);
     $("about-backdrop").addEventListener("click", closeAboutModal);
     $("about-close").addEventListener("click", closeAboutModal);
@@ -1820,6 +2029,7 @@
       const pill = e.target.closest(".composer-pill");
       if (!pill) return;
       const pid = Number(pill.dataset.personId);
+      state.playlistId = null;
       state.personId = state.personId === pid ? null : pid;
       state.page = 1;
       refreshAll();

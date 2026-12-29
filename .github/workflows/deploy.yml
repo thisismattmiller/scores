@@ -28,7 +28,7 @@ jobs:
         run: |
           mkdir -p _site/data _site/vendor
           cp index.html styles.css app.js config.js .nojekyll _site/
-          cp data/catalog.sqlite.gz _site/data/
+          cp data/catalog.sqlite.gz data/playlists.json _site/data/
           cp -r vendor/* _site/vendor/
           ls -lh _site _site/data _site/vendor
 

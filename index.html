@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=6" />
-  <script src="config.js?v=8"></script>
+  <link rel="stylesheet" href="styles.css?v=7" />
+  <script src="config.js?v=10"></script>
   <script src="vendor/sql-wasm.js"></script>
   <script src="vendor/opensheetmusicdisplay.min.js" defer></script>
 </head>
@@ -46,6 +46,9 @@
       </div>
 
       <div class="masthead-actions">
+        <button id="btn-playlists" class="btn btn-outline" title="Browse curated playlists">
+          &#9834; Playlists
+        </button>
         <button id="btn-about" class="btn btn-outline" title="About this collection">
           About
         </button>
@@ -59,14 +62,23 @@
     </div>
   </header>
 
-  <!-- Featured Composers Ribbon (Wikidata portraits) -->
-  <section class="composers-ribbon" aria-label="Featured composers">
+  <!-- Curated Playlists & Featured Composers Ribbon -->
+  <section id="discovery-ribbon" class="composers-ribbon" aria-label="Curated playlists and featured composers">
     <div class="ribbon-inner">
       <div class="ribbon-header">
-        <span class="ribbon-label">Notable Contributors</span>
-        <span class="ribbon-hint">Click any portrait to filter their works</span>
+        <div class="ribbon-tabs" role="tablist">
+          <button id="ribbon-tab-playlists" class="ribbon-tab active" role="tab" aria-selected="true">
+            &#9834; Curated Playlists <span id="playlist-tab-count" class="ribbon-tab-count"></span>
+          </button>
+          <button id="ribbon-tab-composers" class="ribbon-tab" role="tab" aria-selected="false">
+            Notable Contributors
+          </button>
+        </div>
+        <div id="playlist-cat-bar" class="playlist-cat-bar" role="group" aria-label="Playlist categories"></div>
+        <span id="composer-ribbon-hint" class="ribbon-hint" hidden>Click any portrait to filter their works</span>
       </div>
-      <div id="composer-strip" class="composer-strip"></div>
+      <div id="playlist-strip" class="playlist-strip"></div>
+      <div id="composer-strip" class="composer-strip" hidden></div>
     </div>
   </section>
 
@@ -148,6 +160,23 @@
 
     <!-- Main Results Column -->
     <main class="main-col">
+      <!-- Active Curated Playlist Header Banner -->
+      <section id="active-playlist-banner" class="playlist-banner" hidden aria-label="Active playlist">
+        <div class="playlist-banner-info">
+          <div class="playlist-banner-eyebrow">
+            <span id="pl-banner-cat" class="badge badge-part">Playlist</span>
+            <span id="pl-banner-stats" class="playlist-banner-stats"></span>
+          </div>
+          <h2 id="pl-banner-title" class="playlist-banner-title"></h2>
+          <p id="pl-banner-desc" class="playlist-banner-desc"></p>
+        </div>
+        <div class="playlist-banner-actions">
+          <button id="pl-play-all" class="btn btn-accent">&#9654; Play All</button>
+          <button id="pl-shuffle" class="btn btn-outline">&#8644; Shuffle</button>
+          <button id="pl-close" class="btn btn-outline">&times; All Scores</button>
+        </div>
+      </section>
+
       <div class="toolbar">
         <div class="toolbar-left">
           <span id="result-count" class="result-count">—</span>
@@ -446,7 +475,7 @@
     </div>
   </footer>
 
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=18"></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "f09496fc47cb4d31ae2591c0f4945c3e"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

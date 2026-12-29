@@ -7,5 +7,6 @@ window.ARCHIVE_CONFIG = {
   localAssetBaseUrl: "/assets",
   dbUrlGz: "data/catalog.sqlite.gz?v=8",
   dbUrlRaw: "data/catalog.sqlite?v=8",
+  playlistsUrl: "data/playlists.json?v=2",
   pageSize: 36,
 };
